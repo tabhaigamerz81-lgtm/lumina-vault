@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.email is string && data.email.size() >= 1 && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.autoBackupEnabled is bool &&
+             data.totalBackedUpCount is int && data.totalBackedUpCount >= 0 && data.totalBackedUpCount <= 100000 &&
+             data.totalBackedUpBytes is int && data.totalBackedUpBytes >= 0 && data.totalBackedUpBytes <= 1099511627776 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMediaAlbum(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 240)) &&
+             data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMediaBackupItem(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.localItemId is string && data.localItemId.size() >= 1 && data.localItemId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             (data.mediaType == 'IMAGE' || data.mediaType == 'VIDEO') &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+             data.albumName is string && data.albumName.size() >= 1 && data.albumName.size() <= 80 &&
+             data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 10737418240 &&
+             data.width is int && data.width >= 0 && data.width <= 32768 &&
+             data.height is int && data.height >= 0 && data.height <= 32768 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
+             data.favorite is bool &&
+             data.deviceOrigin is string && data.deviceOrigin.size() >= 1 && data.deviceOrigin.size() <= 60 &&
+             data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 160 &&
+             (!('thumbnailBase64' in data) || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 220000)) &&
+             (!('previewBase64' in data) || (data.previewBase64 is string && data.previewBase64.size() <= 500000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             data.backedUpAt is timestamp && data.backedUpAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'autoBackupEnabled', 'totalBackedUpCount', 'totalBackedUpBytes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'autoBackupEnabled', 'totalBackedUpCount', 'totalBackedUpBytes', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoUrl', 'autoBackupEnabled', 'totalBackedUpCount', 'totalBackedUpBytes', 'updatedAt']);
+
+      allow delete: if isOwner(userId);
+
+      match /albums/{albumId} {
+        allow get: if isOwner(userId) && isValidId(albumId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(albumId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'itemCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'description', 'itemCount', 'createdAt', 'updatedAt']) &&
+                         isValidMediaAlbum(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(albumId) &&
+                         isValidMediaAlbum(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'itemCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(albumId);
+      }
+
+      match /mediaItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'localItemId', 'title', 'mediaType', 'mimeType', 'albumName', 'fileSizeBytes', 'width', 'height', 'durationMs', 'favorite', 'deviceOrigin', 'localFileName', 'createdAt', 'updatedAt', 'backedUpAt']) &&
+                         incoming().keys().hasOnly(['userId', 'localItemId', 'title', 'mediaType', 'mimeType', 'albumName', 'fileSizeBytes', 'width', 'height', 'durationMs', 'favorite', 'deviceOrigin', 'localFileName', 'thumbnailBase64', 'previewBase64', 'createdAt', 'updatedAt', 'backedUpAt']) &&
+                         isValidMediaBackupItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidMediaBackupItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localItemId == existing().localItemId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'albumName', 'favorite', 'thumbnailBase64', 'previewBase64', 'updatedAt', 'backedUpAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+    }
+  }
+}

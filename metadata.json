@@ -1,0 +1,6 @@
+{
+  "name": "Lumina Vault",
+  "description": "Adaptive mobile and desktop photo and video gallery with Google email cloud backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

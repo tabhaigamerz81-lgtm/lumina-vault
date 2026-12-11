@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and cloud backup settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Signed-in email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional user profile avatar URL."
+        },
+        "autoBackupEnabled": {
+          "type": "boolean",
+          "description": "Whether newly imported device photos and videos automatically back up."
+        },
+        "totalBackedUpCount": {
+          "type": "integer",
+          "description": "Count of backed-up media items."
+        },
+        "totalBackedUpBytes": {
+          "type": "integer",
+          "description": "Cumulative byte size of backed-up media items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "displayName",
+        "autoBackupEnabled",
+        "totalBackedUpCount",
+        "totalBackedUpBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaAlbum": {
+      "title": "MediaAlbum",
+      "description": "Gallery album organizing photos and videos across mobile and desktop.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Album title."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional album description."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Number of backed-up items in this album."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of album creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of album update."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MediaBackupItem": {
+      "title": "MediaBackupItem",
+      "description": "Backed-up photo or video record with metadata and cloud preview.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "localItemId": {
+          "type": "string",
+          "description": "Stable client identifier linking local storage with cloud backup."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display filename or media title."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["IMAGE", "VIDEO"],
+          "description": "Media kind: IMAGE or VIDEO."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type such as image/jpeg or video/mp4."
+        },
+        "albumName": {
+          "type": "string",
+          "description": "Album label for organization."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Original file size in bytes."
+        },
+        "width": {
+          "type": "integer",
+          "description": "Media width in pixels."
+        },
+        "height": {
+          "type": "integer",
+          "description": "Media height in pixels."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Video duration in milliseconds (0 for images)."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the media item is starred as a favorite."
+        },
+        "deviceOrigin": {
+          "type": "string",
+          "description": "Form factor where the media was imported (Mobile, Tablet, Desktop)."
+        },
+        "localFileName": {
+          "type": "string",
+          "description": "Local vault filename on originating device."
+        },
+        "thumbnailBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG thumbnail for fast cross-device browsing."
+        },
+        "previewBase64": {
+          "type": "string",
+          "description": "Optional compressed HD JPEG preview for cloud restore."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial backup creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        },
+        "backedUpAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud backup completed."
+        }
+      },
+      "required": [
+        "userId",
+        "localItemId",
+        "title",
+        "mediaType",
+        "mimeType",
+        "albumName",
+        "fileSizeBytes",
+        "width",
+        "height",
+        "durationMs",
+        "favorite",
+        "deviceOrigin",
+        "localFileName",
+        "createdAt",
+        "updatedAt",
+        "backedUpAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and cloud backup summary."
+    },
+    "/users/{userId}/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/MediaAlbum" },
+      "description": "Per-user gallery albums."
+    },
+    "/users/{userId}/mediaItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MediaBackupItem" },
+      "description": "Per-user backed-up photos and videos."
+    }
+  }
+}
