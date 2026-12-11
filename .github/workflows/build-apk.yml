@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "lumina-vault*.zip"
+      - "*.zip"
       - ".github/workflows/build-apk.yml"
 
 jobs:
@@ -19,13 +19,23 @@ jobs:
       - name: Find and extract project ZIP
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
+
           if [ -z "$ZIP_FILE" ]; then
             echo "Project ZIP not found"
             exit 1
           fi
+
           mkdir project
           unzip -q "$ZIP_FILE" -d project
-          PROJECT_DIR=$(dirname "$(find project -name settings.gradle.kts -print -quit)")
+
+          SETTINGS_FILE=$(find project -name settings.gradle.kts -print -quit)
+
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "settings.gradle.kts not found"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up Java
@@ -36,6 +46,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools, platforms;android-36, build-tools;36.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
